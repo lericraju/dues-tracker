@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Every commit made on main is pushed straight away, so Vercel redeploys
+# without a separate push step. Enabled via: git config core.hooksPath .githooks
+branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
+[ "$branch" = "main" ] || exit 0
+
+if git push -q origin main 2>/dev/null; then
+  echo "post-commit: pushed $(git rev-parse --short HEAD) to main"
+else
+  echo "post-commit: push failed — run 'npm run sync' to retry"
+fi
+exit 0
