@@ -38,8 +38,9 @@ once (Vercel never rebuilds what Actions produced):
 - `vercel deploy --prebuilt --prod` uploads that build as production.
 
 Auth is the repository secret `VERCEL_TOKEN` (plus `VERCEL_ORG_ID` /
-`VERCEL_PROJECT_ID` in the workflow). Without the secret the job only warns and
-stops, so nothing deploys. Rotate it by creating a new token at
+`VERCEL_PROJECT_ID` in the workflow), which is configured: a push to `main`
+deploys production on its own with no manual step. Without the secret the job
+only warns and stops, so nothing deploys. Rotate it by creating a new token at
 <https://vercel.com/account/tokens> scoped to `pablos-projects-335f1f26` and
 replacing the secret.
 
