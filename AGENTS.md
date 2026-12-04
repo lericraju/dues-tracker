@@ -11,24 +11,34 @@ Production: https://dues-tracker-six.vercel.app/ (project `dues-tracker`,
 
 After finishing any change:
 
-1. Run the build check: `npm run build` — never ship a failing build.
-2. Put it on `main`: `npm run sync` (stages, commits, pushes).
-3. Deploy it: trigger a production deployment from the new `main` commit.
+1. Put it on `main`: `npm run sync` — it runs `npm run build` first and refuses
+   to commit when the build fails, then commits and pushes.
+2. That push deploys itself: `.github/workflows/deploy.yml` builds the commit
+   on GitHub Actions and deploys it to Vercel production.
 
 `git config core.hooksPath .githooks` is set in this clone, so a plain
-`git commit` on `main` also pushes automatically — step 2's push side is
-automatic, the commit is not.
+`git commit` on `main` also pushes automatically — the hook does not run the
+build, so prefer `npm run sync` for real changes.
 
-## Deployment reality (as of 2026-12-04)
+## How deploys happen (as of 2026-12-04)
 
-The GitHub repository has **no webhooks**, so Vercel does *not* rebuild on push.
-The production deployment has to be created explicitly from the pushed commit
-(Vercel API `POST /v13/deployments` with `gitSource.repoId=1483467991`,
-`ref=main`, `sha=<commit>`, `target=production`).
+The Vercel project is **not** connected to the GitHub repo (no repo webhook, no
+`link` on the project), so Vercel itself does not react to pushes. Instead,
+`.github/workflows/deploy.yml` runs on every push to `main`:
 
-To make pushes build automatically, connect the repo once in the Vercel
-dashboard: Project → Settings → Git → Connect Git Repository. After that, step 3
-becomes unnecessary.
+- `npm ci` → `npm run build` — a failing build ends the job, nothing deploys.
+- then `vercel deploy --prod` for that exact commit, using the repository secret
+  `VERCEL_TOKEN` and the project's `VERCEL_ORG_ID` / `VERCEL_PROJECT_ID`.
+
+Until `VERCEL_TOKEN` exists the workflow still builds and then skips the deploy
+with a warning in the run log. Add the secret once under
+Settings → Secrets and variables → Actions; a token from
+<https://vercel.com/account/tokens> scoped to the `pablos-projects-335f1f26`
+team is enough.
+
+Alternative (no secret at all): connect the repo in the Vercel dashboard
+(Project → Settings → Git → Connect Git Repository). Then Vercel builds on push
+by itself and the workflow's deploy step is redundant.
 
 ## Verifying what is live
 
