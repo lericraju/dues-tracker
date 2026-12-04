@@ -1,8 +1,9 @@
 name: Deploy to Vercel
 
-# Every push to main is built here and deployed to production.
-# A failing build stops the job before any deploy happens, so a broken
-# commit can never reach the live site.
+# Every push to main builds here and uploads the finished output to Vercel
+# production. The build runs exactly once (vercel build), and Vercel is not
+# asked to rebuild it, so a push costs one build and one deploy.
+# A failing build stops the job before anything is uploaded.
 
 on:
   push:
@@ -17,32 +18,52 @@ permissions:
   contents: read
 
 jobs:
-  build-and-deploy:
+  deploy:
     runs-on: ubuntu-latest
     env:
       VERCEL_ORG_ID: team_sOyyh3lMDMT1WjvepYPAS9LK
       VERCEL_PROJECT_ID: prj_YEmRTu2V5QqHEd6ZRaGPs75eEyTH
     steps:
+      - name: Check for the Vercel token
+        id: token
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::warning::VERCEL_TOKEN is not set — this commit was not deployed."
+            echo "::warning::Add it once under Settings -> Secrets and variables -> Actions (name: VERCEL_TOKEN)."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.token.outputs.present == 'true'
 
       - uses: actions/setup-node@v4
+        if: steps.token.outputs.present == 'true'
         with:
           node-version: 20
           cache: npm
 
       - name: Install dependencies
+        if: steps.token.outputs.present == 'true'
         run: npm ci
 
-      - name: Build (a failure here stops the deploy)
-        run: npm run build
-
-      - name: Deploy to production
+      - name: Pull project settings
+        if: steps.token.outputs.present == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: |
-          if [ -z "$VERCEL_TOKEN" ]; then
-            echo "::warning::VERCEL_TOKEN is not set — this commit was built but not deployed."
-            echo "Add it once: Settings -> Secrets and variables -> Actions -> New repository secret, name VERCEL_TOKEN."
-            exit 0
-          fi
-          npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
+        run: npx --yes vercel@latest pull --yes --environment=production --token "$VERCEL_TOKEN"
+
+      - name: Build (a failure here stops the deploy)
+        if: steps.token.outputs.present == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes vercel@latest build --prod --token "$VERCEL_TOKEN"
+
+      - name: Deploy the prebuilt output to production
+        if: steps.token.outputs.present == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes vercel@latest deploy --prebuilt --prod --yes --token "$VERCEL_TOKEN"

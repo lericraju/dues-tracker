@@ -20,25 +20,31 @@ After finishing any change:
 `git commit` on `main` also pushes automatically — the hook does not run the
 build, so prefer `npm run sync` for real changes.
 
-## How deploys happen (as of 2026-12-04)
+## How deploys happen
 
-The Vercel project is **not** connected to the GitHub repo (no repo webhook, no
-`link` on the project), so Vercel itself does not react to pushes. Instead,
-`.github/workflows/deploy.yml` runs on every push to `main`:
+Vercel's own Git integration cannot be used here: the Vercel account's GitHub
+app installation is authorised to a different GitHub identity than the repo
+owner, so `POST /v9/projects/<id>/link` answers
+`To link a GitHub repository, you need to install the GitHub integration first`
+for `lericraju/dues-tracker` even with the app installed and the repo added on
+the GitHub side. Do not re-litigate this; the token route below is the working
+path.
 
-- `npm ci` → `npm run build` — a failing build ends the job, nothing deploys.
-- then `vercel deploy --prod` for that exact commit, using the repository secret
-  `VERCEL_TOKEN` and the project's `VERCEL_ORG_ID` / `VERCEL_PROJECT_ID`.
+`.github/workflows/deploy.yml` runs on every push to `main` and deploys exactly
+once (Vercel never rebuilds what Actions produced):
 
-Until `VERCEL_TOKEN` exists the workflow still builds and then skips the deploy
-with a warning in the run log. Add the secret once under
-Settings → Secrets and variables → Actions; a token from
-<https://vercel.com/account/tokens> scoped to the `pablos-projects-335f1f26`
-team is enough.
+- `npm ci` → `vercel pull` → **`vercel build --prod`** — the single build; a
+  failure ends the job and nothing is uploaded.
+- `vercel deploy --prebuilt --prod` uploads that build as production.
 
-Alternative (no secret at all): connect the repo in the Vercel dashboard
-(Project → Settings → Git → Connect Git Repository). Then Vercel builds on push
-by itself and the workflow's deploy step is redundant.
+Auth is the repository secret `VERCEL_TOKEN` (plus `VERCEL_ORG_ID` /
+`VERCEL_PROJECT_ID` in the workflow). Without the secret the job only warns and
+stops, so nothing deploys. Rotate it by creating a new token at
+<https://vercel.com/account/tokens> scoped to `pablos-projects-335f1f26` and
+replacing the secret.
+
+Verify a push deployed by checking that a production deployment exists for that
+commit SHA and is `READY` / `PROMOTED`, then compare asset hashes as below.
 
 ## Verifying what is live
 
