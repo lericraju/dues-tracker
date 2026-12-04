@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Commit everything in the workspace and push it to main, which triggers a
-# Vercel rebuild of https://dues-tracker-six.vercel.app/.
+# Commit everything in the workspace and push it to main.
+# Pushing does not build on Vercel by itself (see AGENTS.md) — a production
+# deployment is triggered separately after the push.
 #
 #   bash scripts/sync.sh                 # auto message
 #   bash scripts/sync.sh "Fix chart"     # custom message
@@ -20,4 +21,4 @@ msg="${1:-Sync $(date +'%Y-%m-%d %H:%M')}"
 git add -A
 git commit -q -m "$msg"
 git push -q origin HEAD:main
-echo "sync: pushed $(git rev-parse --short HEAD) to main — Vercel will rebuild"
+echo "sync: pushed $(git rev-parse --short HEAD) to main"
